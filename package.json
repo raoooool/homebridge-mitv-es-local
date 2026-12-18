@@ -1,0 +1,37 @@
+{
+  "name": "homebridge-mitv-es-local",
+  "displayName": "Mi TV ES Local",
+  "version": "0.1.0",
+  "description": "Local Xiaomi Mi TV ES remote for Homebridge using the TV HTTP API",
+  "license": "MIT",
+  "keywords": [
+    "homebridge-plugin",
+    "xiaomi",
+    "television"
+  ],
+  "main": "index.js",
+  "type": "commonjs",
+  "files": [
+    "index.js",
+    "lib/",
+    "config.schema.json",
+    "config.example.json",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.12.0 || ^24 || ^26",
+    "homebridge": "^2.5.1"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raoooool/homebridge-mitv-es-local.git"
+  },
+  "homepage": "https://github.com/raoooool/homebridge-mitv-es-local#readme",
+  "bugs": {
+    "url": "https://github.com/raoooool/homebridge-mitv-es-local/issues"
+  }
+}

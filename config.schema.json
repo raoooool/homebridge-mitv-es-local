@@ -1,0 +1,16 @@
+{
+  "pluginAlias": "MiTvEsLocal",
+  "pluginType": "platform",
+  "singular": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {"title": "家庭 App 设备名称", "type": "string", "default": "Mi TV ES", "minLength": 1, "maxLength": 48},
+      "id": {"title": "固定标识", "type": "string", "default": "living-room", "pattern": "^[a-zA-Z0-9_-]{1,40}$", "description": "配对后保持不变。电视更换 IP 无须改这里。"},
+      "ip": {"title": "电视的局域网 IPv4 地址", "type": "string", "format": "ipv4", "description": "只接受私有地址，使用 6095 端口。"},
+      "expectedName": {"title": "电视助手返回的设备名", "type": "string", "minLength": 1, "description": "须与 isalive 的 devicename 一致，防止误控。"},
+      "enableRemote": {"title": "允许发送方向键和音量加减等按键", "type": "boolean", "default": false, "description": "关闭时只读取状态。任意模式均不发送电源键。"}
+    },
+    "required": ["name", "id", "ip", "expectedName"]
+  }
+}

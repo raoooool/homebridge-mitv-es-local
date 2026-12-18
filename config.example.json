@@ -1,0 +1,8 @@
+{
+  "platform": "MiTvEsLocal",
+  "name": "Mi TV ES",
+  "id": "demo-tv",
+  "ip": "192.168.50.80",
+  "expectedName": "Demo TV",
+  "enableRemote": false
+}
