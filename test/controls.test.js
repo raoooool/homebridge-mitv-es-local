@@ -1,0 +1,84 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const root = process.env.TEST_PLUGIN || path.resolve(__dirname, '..');
+const { TvClient } = require(path.join(root, 'lib/client'));
+const cfg = { ...require(path.join(root,'config.example.json')), enableRemote:true,
+  enablePowerOff:true, dlnaPort:49152, volumeStep:5 };
+function simulation() {
+  const s={keys:[],actions:[],muted:false,level:35,media:'PLAYING'};
+  s.fetch=async (url,init) => {
+    const u=new URL(url);
+    assert.equal(init.redirect,'error');
+    if (u.port==='49152') {
+      const action=init.headers.SOAPAction.split('#')[1].replace('"','');
+      s.actions.push(action);
+      if(action==='SetMute')s.muted=init.body.includes('<DesiredMute>1</DesiredMute>');
+      if(action==='Pause')s.media='PAUSED_PLAYBACK';
+      if(action==='Play')s.media='PLAYING';
+      const data='<CurrentMute>'+Number(s.muted)+'</CurrentMute><CurrentTransportState>'+s.media+'</CurrentTransportState>';
+      return new Response('<u:'+action+'Response>'+data+'</u:'+action+'Response>');
+    }
+    const q=u.searchParams;
+    const key=q.get('keycode') || q.get('source');
+    if (key) s.keys.push(key);
+    if (!s.stuck && key==='volumeup')s.level+=5;
+    if (!s.stuck && key==='volumedown')s.level-=5;
+    return Response.json({status:0,data:{devicename:cfg.expectedName,volume:s.level,maxVolume:100}});
+  };
+  return s;
+}
+test('write protection applies to HDMI, power, volume, DLNA',async ()=>{
+ const sim=simulation(), c=new TvClient({...cfg,enableRemote:false},sim.fetch);
+ for (const fn of [()=>c.input(2),()=>c.powerOff(),()=>c.setVolume(50),()=>c.rendererAction('Mute'),()=>c.rendererAction('Play')]) await assert.rejects(fn);
+ assert.deepEqual(sim.keys,[]);assert.deepEqual(sim.actions,[]);
+});
+test('power sends a single key even on double tap; unknown source refused',async ()=>{
+ const sim=simulation(), c=new TvClient(cfg,sim.fetch);
+ await Promise.all([c.powerOff(),c.powerOff()]);
+ await assert.rejects(c.input(4)); await assert.rejects(c.input('2'));
+ assert.deepEqual(sim.keys,['power']);
+});
+test('step volume to nearest reachable value, then restore it',async ()=>{
+ const sim=simulation(), c=new TvClient(cfg,sim.fetch);
+ await c.setVolume(24); assert.equal(sim.level,25);
+ await c.setVolume(35); assert.equal(sim.level,35);
+ assert.deepEqual(sim.keys,['volumedown','volumedown','volumeup','volumeup']);
+});
+test('no repeated volume key if TV did not move',async ()=>{
+ const sim=simulation(), c=new TvClient(cfg,sim.fetch); sim.stuck=true;
+ await assert.rejects(c.setVolume(80));assert.deepEqual(sim.keys,['volumeup']);
+});
+test('offline and identity mismatch have different meanings',async ()=>{
+ const offline=new TvClient(cfg,async()=>{throw new DOMException('timeout','TimeoutError')});
+ assert.equal(await offline.online(),false);
+ const other=new TvClient(cfg,async()=>Response.json({status:0,data:{devicename:'Other TV'}}));
+ await assert.rejects(other.online());await assert.rejects(other.powerOff());
+});
+test('real Homebridge types with simulated TV: HDMI, power, menu, mute, DLNA transport',
+ {skip:!process.env.HB_HOME},async t=>{
+ const sim=simulation();t.mock.method(globalThis,'fetch',sim.fetch);
+ const {HomebridgeAPI}=await import(pathToFileURL(path.join(process.env.HB_HOME,'dist/api.js')));
+ const api=new HomebridgeAPI();
+ const {Service:S,Characteristic:C}=api.hap;
+ let unit;
+ t.after(()=>api.emit('shutdown'));
+ api.on('registerPlatform',(_,P)=>new P({info(){},debug(){},error(e){assert.fail(e)}},cfg,api));
+ api.on('publishExternalAccessories',a=>{unit=a[0]});
+ require(root)(api);api.emit('didFinishLaunching');
+ const tv=unit.getService(S.Television),sp=unit.getService(S.TelevisionSpeaker);
+ const set=(service,key,value)=>service.getCharacteristic(key).handleSetRequest(value);
+ assert.equal(unit.services.filter(s=>s.UUID===S.InputSource.UUID).length,3);
+ await set(tv,C.Active,1);assert.deepEqual(sim.keys,[]);
+ await set(tv,C.ActiveIdentifier,2);await set(tv,C.ActiveIdentifier,3);await set(tv,C.ActiveIdentifier,1);
+ await set(tv,C.PowerModeSelection,0);
+ assert.deepEqual(sim.keys,['HDMI1','HDMI2','home','menu']);
+ await set(sp,C.Mute,true);assert.equal(await sp.getCharacteristic(C.Mute).handleGetRequest(),true);
+ await set(sp,C.Mute,false);assert.equal(sim.muted,false);
+ await set(tv,C.RemoteKey,11);assert.equal(sim.media,'PAUSED_PLAYBACK');
+ await set(tv,C.RemoteKey,11);assert.equal(sim.media,'PLAYING');
+ await set(tv,C.TargetMediaState,2);assert.equal(sim.actions.at(-1),'Stop');
+ await set(tv,C.Active,0);assert.equal(sim.keys.at(-1),'power');
+});

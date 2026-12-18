@@ -2,18 +2,22 @@
 
 Homebridge 插件，通过局域网操作一台小米电视 ES。电视作为独立 HomeKit 配件加入 iPhone「家庭」。无需小米账号或云端令牌。
 
-**v0.1.0 · 实验版 · [MIT](LICENSE)**
+**v0.2.0 · 实验版 · [MIT](LICENSE)**
 
-## 功能和验证范围
+## 功能与限制
 
-| 功能 | 验证情况 |
+| 功能 | Mi TV ES 验证结果 |
 | --- | --- |
-| 查询设备名称、读取音量 | 已在一台小米电视 ES 上通过 HTTP 接口验证 |
-| 注册独立电视配件 | 已通过 Homebridge 2.5.1 离线 API 测试 |
-| 方向、确认、返回、主页、菜单、音量加减 | 已用模拟电视测试请求，尚待真机遥控和 iPhone 配对验证 |
-| 开关机、静音切换、直接设置音量、切换信号源 | 暂不支持 |
+| 设备识别、音量读取、音量加减、主页 | 已通过电视本地接口验证 |
+| 方向、确认、返回、菜单 | 已完成模拟按键测试，实际行为由电视界面决定 |
+| HDMI 输入 | 真机接受大写 HDMI1 和 HDMI2。HDMI3 在测试固件上返回 404。首次操作可能弹出授权提示 |
+| 关机或待机 | 可选单次电源键。测试机的网络接口随后离线，打开遥控器不会发送电源键 |
+| 开机 | 未实现。测试机离线后，局域网唤醒包没有恢复电视服务 |
+| 音量目标 | 按已配置步长取整，逐步发送加减键并回读。测试机每步为 5，DLNA 直接设置音量未生效 |
+| 静音 | SmartShare DLNA 的读取、静音与解除在测试机上有效 |
+| 投屏播放、暂停和停止 | 依赖电视的 DLNA AVTransport 服务。已验证状态读取和模拟指令，不保证控制本机视频应用 |
 
-插件默认只读。在线表示电视的 HTTP 服务能响应，不能据此判断屏幕是否点亮。音量为零时插件将静音状态显示为开启，无法识别保留音量值的静音模式。
+插件默认只读。在线只表示电视助手有响应，网络中断也可能显示为关闭。输入源反映本插件最近一次成功选择，实体遥控器切换后可能不同步。iPhone「家庭」及系统遥控器能显示哪些控件取决于系统版本。电视可能会要求在屏幕上同意局域网控制请求。
 
 ## 先确认电视是否支持
 
@@ -32,12 +36,12 @@ curl --noproxy '*' --max-time 5 "http://${TV_IP}:6095/controller?action=getvolum
 需要 Homebridge 2.5.1 或兼容的 2.x 版本，以及与 Homebridge 匹配的 Node.js 22.12+、24 或 26。
 
 1. 下载本仓库源码并解压，在源码根目录运行 `npm pack --ignore-scripts`。
-2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.1.0.tgz` 复制到 Homebridge 的持久化目录。
+2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.2.0.tgz` 复制到 Homebridge 的持久化目录。
 3. 在 Homebridge 环境中安装插件。以下示例适用于使用 `/homebridge` 的 Docker 镜像。保留安装包，便于重建容器后重新安装。
 
 ```sh
 cd /homebridge
-npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.1.0.tgz
+npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.2.0.tgz
 ```
 
 ## 配置和配对
@@ -51,13 +55,20 @@ npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge
   "id": "demo-tv",
   "ip": "192.168.50.80",
   "expectedName": "Demo TV",
-  "enableRemote": false
+  "enableRemote": false,
+  "hdmiInputs": 2,
+  "enablePowerOff": false,
+  "volumeStep": 0,
+  "dlnaPort": 0
 }
 ```
 
 - `ip` 和 `expectedName` 是示例值。请分别换成电视的私有 IPv4 地址和接口返回的完整设备名。发送按键前会核对名称，以降低 IP 变化时误控其他设备的风险。
 - `id` 决定配件的稳定标识。配对后保持不变，修改 IP 时也无需更换。
-- `enableRemote` 默认关闭。开启后仅允许预定义的遥控键，不会发出电源指令。
+- `enableRemote` 是控制总开关。只有同时开启 `enablePowerOff` 才允许单次电源键。使用前应确认实体遥控器可用。
+- `hdmiInputs` 是从 HDMI 1 开始连续显示的端口数，0 到 3。电视主页固定保留。旧版升级时请显式填入路数。
+- `volumeStep` 设为测试机实际步长 5 或 10。设为 0 时只使用音量加减。请求超时或读数未按预期改变时停止调节。
+- `dlnaPort` 为电视 SmartShare 公布的端口，测试机为 49152。填 0 关闭投屏和静音写入，此时仅以音量为零估算静音。
 
 保存并重启 Homebridge。在 iPhone「家庭」中选择「添加配件」→「更多选项」，找到电视，用 Homebridge 为该配件显示的配对码完成配对。主网桥无需重新配对。若需遥控，将 `enableRemote` 改为 `true`，重启后尝试在控制中心的遥控器中选择电视。
 
@@ -69,7 +80,7 @@ npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge
 node --test test/*.test.js
 ```
 
-模拟测试不向真实电视发送指令。完整测试还需把 `HB_HOME` 指向已安装的 Homebridge 包目录，未设置时会跳过一项集成测试。
+模拟测试不向真实电视发送指令。完整测试还需把 `HB_HOME` 指向已安装的 Homebridge 包目录，未设置时会跳过集成测试。
 
 ```sh
 HB_HOME=/path/to/node_modules/homebridge node --test test/*.test.js

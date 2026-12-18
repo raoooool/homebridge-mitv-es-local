@@ -5,12 +5,74 @@
   "schema": {
     "type": "object",
     "properties": {
-      "name": {"title": "家庭 App 设备名称", "type": "string", "default": "Mi TV ES", "minLength": 1, "maxLength": 48},
-      "id": {"title": "固定标识", "type": "string", "default": "living-room", "pattern": "^[a-zA-Z0-9_-]{1,40}$", "description": "配对后保持不变。电视更换 IP 无须改这里。"},
-      "ip": {"title": "电视的局域网 IPv4 地址", "type": "string", "format": "ipv4", "description": "只接受私有地址，使用 6095 端口。"},
-      "expectedName": {"title": "电视助手返回的设备名", "type": "string", "minLength": 1, "description": "须与 isalive 的 devicename 一致，防止误控。"},
-      "enableRemote": {"title": "允许发送方向键和音量加减等按键", "type": "boolean", "default": false, "description": "关闭时只读取状态。任意模式均不发送电源键。"}
+      "name": {
+        "title": "家庭 App 设备名称",
+        "type": "string",
+        "default": "Mi TV ES",
+        "minLength": 1,
+        "maxLength": 48
+      },
+      "id": {
+        "title": "固定标识",
+        "type": "string",
+        "default": "living-room",
+        "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+        "description": "配对后保持不变。电视更换 IP 无须改这里。"
+      },
+      "ip": {
+        "title": "电视的局域网 IPv4 地址",
+        "type": "string",
+        "format": "ipv4",
+        "description": "只接受私有地址，使用 6095 端口。"
+      },
+      "expectedName": {
+        "title": "电视助手返回的设备名",
+        "type": "string",
+        "minLength": 1,
+        "description": "须与 isalive 的 devicename 一致，防止误控。"
+      },
+      "enableRemote": {
+        "title": "允许发送方向键和音量加减等按键",
+        "type": "boolean",
+        "default": false,
+        "description": "总开关。关闭时不发送遥控指令。"
+      },
+      "enablePowerOff": {
+        "title": "允许待机电源键",
+        "type": "boolean",
+        "default": false,
+        "description": "需要同时启用遥控。离线时无法用 HTTP 开机。"
+      },
+      "hdmiInputs": {
+        "title": "显示 HDMI 输入路数",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3,
+        "default": 2
+      },
+      "volumeStep": {
+        "title": "音量步长，0 表示只支持相对调节",
+        "type": "integer",
+        "enum": [
+          0,
+          5,
+          10
+        ],
+        "default": 0
+      },
+      "dlnaPort": {
+        "title": "小米 SmartShare 的 DLNA 端口，0 表示关闭",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 65535,
+        "default": 0
+      }
     },
-    "required": ["name", "id", "ip", "expectedName"]
+    "required": [
+      "name",
+      "id",
+      "ip",
+      "expectedName"
+    ]
   }
 }
