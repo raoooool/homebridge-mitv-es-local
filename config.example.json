@@ -6,6 +6,7 @@
   "expectedName": "Demo TV",
   "enableRemote": false,
   "hdmiInputs": 2,
+  "inputSwitches": false,
   "enablePowerOff": false,
   "volumeStep": 0,
   "dlnaPort": 0

@@ -82,3 +82,61 @@ test('real Homebridge types with simulated TV: HDMI, power, menu, mute, DLNA tra
  await set(tv,C.TargetMediaState,2);assert.equal(sim.actions.at(-1),'Stop');
  await set(tv,C.Active,0);assert.equal(sim.keys.at(-1),'power');
 });
+
+test('display order, visibility and optional input switches on the paired bridge',
+  {skip:!process.env.HB_HOME}, async t => {
+    const sim = simulation();
+    t.mock.method(globalThis, 'fetch', sim.fetch);
+    const {HomebridgeAPI} = await import(pathToFileURL(path.join(process.env.HB_HOME, 'dist/api.js')));
+    function launch(config, cached = []) {
+      const api = new HomebridgeAPI();
+      const result = {added: [], removed: [], hap: api.hap};
+      t.after(() => api.emit('shutdown'));
+      api.on('registerPlatform', (_, Platform) => {
+        const platform = new Platform({info(){}, debug(){}, error(e){assert.fail(e)}}, config, api);
+        cached.forEach(a => platform.configureAccessory(a));
+      });
+      api.on('publishExternalAccessories', items => { result.tv = items[0]; });
+      api.on('registerPlatformAccessories', items => result.added.push(...items));
+      api.on('unregisterPlatformAccessories', items => result.removed.push(...items));
+      require(root)(api);
+      api.emit('didFinishLaunching');
+      return result;
+    }
+    const original = launch(cfg);
+    assert.equal(original.added.length, 0);
+    const enabled = {...cfg, inputSwitches: true};
+    const {tv, added, hap:{Service:S, Characteristic:C}} = launch(enabled);
+    assert.equal(tv.UUID, original.tv.UUID);
+    assert.deepEqual(added.map(a => a.displayName), ['电视主页','电视 HDMI 1','电视 HDMI 2']);
+    const screen = tv.getService(S.Television);
+    const current = screen.getCharacteristic(C.ActiveIdentifier);
+    const order = screen.getCharacteristic(C.DisplayOrder).value;
+    assert.deepEqual([...Buffer.from(order,'base64')], [1,1,1,0,0,1,1,2,0,0,1,1,3]);
+    for (const input of tv.services.filter(s => s.UUID === S.InputSource.UUID)) {
+      assert.ok(screen.linkedServices.includes(input));
+      const target = input.getCharacteristic(C.TargetVisibilityState);
+      assert.equal(target.value, 0);
+      for (const value of [1,0]) {
+        await target.handleSetRequest(value);
+        assert.equal(input.getCharacteristic(C.CurrentVisibilityState).value, value);
+      }
+    }
+    const switches = added.map(a => a.getService(S.Switch).getCharacteristic(C.On));
+    for (const i of [1,2,0]) {
+      await switches[i].handleSetRequest(false);
+      await switches[i].handleSetRequest(true);
+      assert.equal(current.value, i + 1);
+    }
+    assert.deepEqual(sim.keys,['HDMI1','HDMI2','home']);
+    await new Promise(resolve => setTimeout(resolve, 600));
+    assert.ok(switches.every(c => c.value === false));
+    const restored = launch({...enabled, hdmiInputs:1}, added);
+    assert.equal(restored.added.length, 0);
+    assert.deepEqual(restored.removed.map(a => a.UUID), [added[2].UUID]);
+    await switches[1].handleSetRequest(true);
+    assert.equal(restored.tv.getService(S.Television).getCharacteristic(C.ActiveIdentifier).value, 2);
+    const disabled = launch({...enabled,enableRemote:false}, added.slice(0,2));
+    assert.equal(disabled.added.length, 0);
+    assert.equal(disabled.removed.length, 2);
+  });

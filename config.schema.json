@@ -50,6 +50,12 @@
         "maximum": 3,
         "default": 2
       },
+      "inputSwitches": {
+        "title": "在主网桥添加主页和 HDMI 快捷开关",
+        "type": "boolean",
+        "default": false,
+        "description": "需要同时允许遥控。点击后会自动复位。"
+      },
       "volumeStep": {
         "title": "音量步长，0 表示只支持相对调节",
         "type": "integer",

@@ -8,6 +8,7 @@ class MiTvPlatform {
     this.log = log;
     this.api = api;
     this.config = config;
+    this.cached = new Map();
     api.once('didFinishLaunching', () => {
       try {
         const tv = this.makeAccessory();
@@ -24,8 +25,43 @@ class MiTvPlatform {
     });
   }
 
-  // External accessories are not restored from the bridge cache.
-  configureAccessory() {}
+  // Only the optional switches live on the main bridge.
+  configureAccessory(accessory) {
+    if (accessory.context.inputSwitch === true) this.cached.set(accessory.UUID, accessory);
+  }
+
+  syncSwitches(count, select, current) {
+    const { api, config } = this;
+    const { Service: S, Characteristic: C, uuid, Categories } = api.hap;
+    const added = [];
+    for (let id = 1; id <= count; id++) {
+      const title = id === 1 ? '电视主页' : '电视 HDMI ' + (id - 1);
+      const key = uuid.generate(plugin + ':input:' + config.id + ':' + id);
+      let acc = this.cached.get(key);
+      if (!acc) {
+        acc = new api.platformAccessory(title, key, Categories.SWITCH);
+        acc.context.inputSwitch = true;
+        acc.getService(S.AccessoryInformation)
+          .setCharacteristic(C.Manufacturer, 'Xiaomi')
+          .setCharacteristic(C.Model, 'Mi TV ES Input')
+          .setCharacteristic(C.SerialNumber, 'MiTV-' + config.id + '-' + id);
+        added.push(acc);
+      }
+      this.cached.delete(key);
+      const service = acc.getService(S.Switch) || acc.addService(S.Switch, title);
+      const on = service.getCharacteristic(C.On).updateValue(false);
+      let reset;
+      on.onGet(() => false).onSet(async value => {
+        if (!value) return;
+        await select(id);
+        current.updateValue(id);
+        clearTimeout(reset);
+        reset = setTimeout(() => on.updateValue(false), 500).unref();
+      });
+    }
+    if (this.cached.size) api.unregisterPlatformAccessories(plugin, alias, [...this.cached.values()]);
+    if (added.length) api.registerPlatformAccessories(plugin, alias, added);
+  }
 
   makeAccessory() {
     const { api, config } = this;
@@ -85,6 +121,7 @@ class MiTvPlatform {
     };
     const current = tv.getCharacteristic(C.ActiveIdentifier).updateValue(1);
     current.onSet(select);
+    const order = [];
     for (let i = 0; i <= client.hdmi; i++) {
       const title = i ? 'HDMI ' + i : 'TV Home';
       const input = acc.addService(S.InputSource, title, i ? 'hdmi-' + i : 'local-tv');
@@ -93,8 +130,16 @@ class MiTvPlatform {
         .setCharacteristic(C.InputSourceType, i ? C.InputSourceType.HDMI : C.InputSourceType.HOME_SCREEN)
         .setCharacteristic(C.IsConfigured, C.IsConfigured.CONFIGURED)
         .setCharacteristic(C.CurrentVisibilityState, C.CurrentVisibilityState.SHOWN);
+      input.getCharacteristic(C.TargetVisibilityState)
+        .updateValue(C.TargetVisibilityState.SHOWN)
+        .onSet(value => { input.updateCharacteristic(C.CurrentVisibilityState, value); });
       tv.addLinkedService(input);
+      // TLV8 identifier records separated by empty type 0 records.
+      if (i) order.push(0, 0);
+      order.push(1, 1, i + 1);
     }
+
+    tv.getCharacteristic(C.DisplayOrder).updateValue(Buffer.from(order).toString('base64'));
 
     const media = () => run(() => client.rendererAction('GetTransportInfo'));
     const playback = cmd => client.enabled && client.renderer ? run(() => client.rendererAction(cmd)) : deny();
@@ -158,6 +203,8 @@ class MiTvPlatform {
       await send(key);
       refresh();
     });
+    const switches = client.enabled && config.inputSwitches === true;
+    this.syncSwitches(switches ? client.hdmi + 1 : 0, select, current);
     return acc;
   }
 }

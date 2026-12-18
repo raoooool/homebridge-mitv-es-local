@@ -2,7 +2,7 @@
 
 Homebridge 插件，通过局域网操作一台小米电视 ES。电视作为独立 HomeKit 配件加入 iPhone「家庭」。无需小米账号或云端令牌。
 
-**v0.2.0 · 实验版 · [MIT](LICENSE)**
+**v0.2.1 · 实验版 · [MIT](LICENSE)**
 
 ## 功能与限制
 
@@ -36,12 +36,12 @@ curl --noproxy '*' --max-time 5 "http://${TV_IP}:6095/controller?action=getvolum
 需要 Homebridge 2.5.1 或兼容的 2.x 版本，以及与 Homebridge 匹配的 Node.js 22.12+、24 或 26。
 
 1. 下载本仓库源码并解压，在源码根目录运行 `npm pack --ignore-scripts`。
-2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.2.0.tgz` 复制到 Homebridge 的持久化目录。
+2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.2.1.tgz` 复制到 Homebridge 的持久化目录。
 3. 在 Homebridge 环境中安装插件。以下示例适用于使用 `/homebridge` 的 Docker 镜像。保留安装包，便于重建容器后重新安装。
 
 ```sh
 cd /homebridge
-npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.2.0.tgz
+npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.2.1.tgz
 ```
 
 ## 配置和配对
@@ -57,6 +57,7 @@ npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge
   "expectedName": "Demo TV",
   "enableRemote": false,
   "hdmiInputs": 2,
+  "inputSwitches": false,
   "enablePowerOff": false,
   "volumeStep": 0,
   "dlnaPort": 0
@@ -67,6 +68,7 @@ npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge
 - `id` 决定配件的稳定标识。配对后保持不变，修改 IP 时也无需更换。
 - `enableRemote` 是控制总开关。只有同时开启 `enablePowerOff` 才允许单次电源键。使用前应确认实体遥控器可用。
 - `hdmiInputs` 是从 HDMI 1 开始连续显示的端口数，0 到 3。电视主页固定保留。旧版升级时请显式填入路数。
+- `inputSwitches` 默认为 `false`。与 `enableRemote` 同时启用时，主网桥会添加「电视主页」「电视 HDMI 1」等独立开关。电视开机后点一下即可切换，开关随后自动复位。若「家庭」里没有输入源菜单，可在主网桥所在房间找这些开关。关闭本选项并重启会移除它们。
 - `volumeStep` 设为测试机实际步长 5 或 10。设为 0 时只使用音量加减。请求超时或读数未按预期改变时停止调节。
 - `dlnaPort` 为电视 SmartShare 公布的端口，测试机为 49152。填 0 关闭投屏和静音写入，此时仅以音量为零估算静音。
 
