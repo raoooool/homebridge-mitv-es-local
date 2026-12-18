@@ -1,4 +1,5 @@
 'use strict';
+const { WakeRelay } = require('./lib/wake');
 const { Preferences } = require('./lib/preferences');
 const { TvClient } = require('./lib/client');
 const plugin = require('./package.json').name;
@@ -98,7 +99,14 @@ class MiTvPlatform {
     preferences.bindName(tv.getCharacteristic(C.ConfiguredName), 'tv', name);
     tv.setCharacteristic(C.SleepDiscoveryMode, C.SleepDiscoveryMode.NOT_DISCOVERABLE);
 
-    const active = () => run(async () => (await client.online()) ? C.Active.ACTIVE : C.Active.INACTIVE);
+    const wake = client.enabled && config.enableMacWake === true
+      ? new WakeRelay(api.user.storagePath(), id) : null;
+    let startingUntil = 0;
+    const active = async () => {
+      if (Date.now() < startingUntil) return C.Active.ACTIVE;
+      const online = await run(() => client.online());
+      return online || Date.now() < startingUntil ? C.Active.ACTIVE : C.Active.INACTIVE;
+    };
     const refreshPower = async () => {
       try { tv.updateCharacteristic(C.Active, await active()); }
       catch { this.log.debug('暂时无法刷新电视状态'); }
@@ -106,15 +114,22 @@ class MiTvPlatform {
     tv.getCharacteristic(C.Active).onGet(active).onSet(async value => {
       if (value === C.Active.ACTIVE) {
         // iOS may call this when opening Remote. Never send a toggle here.
-        if (await active() !== C.Active.ACTIVE) deny();
+        if (await active() === C.Active.ACTIVE) return;
+        if (!wake) deny();
+        await run(() => wake.request());
+        startingUntil = Date.now() + 10000;
+        clearTimeout(this.powerTimer);
+        this.powerTimer = setTimeout(refreshPower, 10500);
+        this.log.info('Mac 已启动电视蓝牙唤醒广播');
         return;
       }
       if (!client.powerEnabled || value !== C.Active.INACTIVE) deny();
       await run(() => client.powerOff());
+      startingUntil = 0;
       clearTimeout(this.powerTimer);
       this.powerTimer = setTimeout(refreshPower, 5000);
     });
-    if (client.powerEnabled) this.poll = setInterval(refreshPower, 30000).unref();
+    if (client.powerEnabled || wake) this.poll = setInterval(refreshPower, 30000).unref();
 
     // HomeKit input IDs are stable. The ES does not report physical remote changes.
     const select = async value => {

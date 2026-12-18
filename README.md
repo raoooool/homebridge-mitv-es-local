@@ -2,7 +2,7 @@
 
 Homebridge 插件，通过局域网操作一台小米电视 ES。电视作为独立 HomeKit 配件加入 iPhone「家庭」。无需小米账号或云端令牌。
 
-**v0.2.2 · 实验版 · [MIT](LICENSE)**
+**v0.3.0 · 实验版 · [MIT](LICENSE)**
 
 ## 功能与限制
 
@@ -12,7 +12,7 @@ Homebridge 插件，通过局域网操作一台小米电视 ES。电视作为独
 | 方向、确认、返回、菜单 | 已完成模拟按键测试，实际行为由电视界面决定 |
 | HDMI 输入 | 真机接受大写 HDMI1 和 HDMI2。HDMI3 在测试固件上返回 404。首次操作可能弹出授权提示 |
 | 关机或待机 | 可选单次电源键。测试机的网络接口随后离线，打开遥控器不会发送电源键 |
-| 开机 | 未实现。测试机离线后，局域网唤醒包没有恢复电视服务 |
+| 开机 | 已实测 Mac 内置蓝牙可唤醒一台 ES。需在宿主机运行配套助手，默认关闭 |
 | 音量目标 | 按已配置步长取整，逐步发送加减键并回读。测试机每步为 5，DLNA 直接设置音量未生效 |
 | 静音 | SmartShare DLNA 的读取、静音与解除在测试机上有效 |
 | 投屏播放、暂停和停止 | 依赖电视的 DLNA AVTransport 服务。已验证状态读取和模拟指令，不保证控制本机视频应用 |
@@ -36,12 +36,12 @@ curl --noproxy '*' --max-time 5 "http://${TV_IP}:6095/controller?action=getvolum
 需要 Homebridge 2.5.1 或兼容的 2.x 版本，以及与 Homebridge 匹配的 Node.js 22.12+、24 或 26。
 
 1. 下载本仓库源码并解压，在源码根目录运行 `npm pack --ignore-scripts`。
-2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.2.2.tgz` 复制到 Homebridge 的持久化目录。
+2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.3.0.tgz` 复制到 Homebridge 的持久化目录。
 3. 在 Homebridge 环境中安装插件。以下示例适用于使用 `/homebridge` 的 Docker 镜像。保留安装包，便于重建容器后重新安装。
 
 ```sh
 cd /homebridge
-npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.2.2.tgz
+npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.3.0.tgz
 ```
 
 ## 配置和配对
@@ -59,6 +59,7 @@ npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge
   "hdmiInputs": 2,
   "inputSwitches": false,
   "enablePowerOff": false,
+  "enableMacWake": false,
   "volumeStep": 0,
   "dlnaPort": 0
 }
@@ -68,6 +69,7 @@ npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge
 - `name` 是发布时的默认名称。「家庭」写回的电视名、输入源名称及可见性保存在 Homebridge 存储目录下的 `homebridge-mitv-es-local-<id>.json`。修改配置中的 `name` 可指定新的默认电视名。
 - `id` 决定配件的稳定标识。配对后保持不变，修改 IP 时也无需更换。
 - `enableRemote` 是控制总开关。只有同时开启 `enablePowerOff` 才允许单次电源键。使用前应确认实体遥控器可用。
+- `enableMacWake` 需要同时打开 `enableRemote`。先阅读 [Mac 助手说明](mac/README.md)。该功能会响应系统发送的开机请求，打开 iPhone 遥控器也可能触发。
 - `hdmiInputs` 是从 HDMI 1 开始连续显示的端口数，0 到 3。电视主页固定保留。旧版升级时请显式填入路数。
 - `inputSwitches` 默认为 `false`。与 `enableRemote` 同时启用时，主网桥会添加「电视主页」「电视 HDMI 1」等独立开关。电视开机后点一下即可切换，开关随后自动复位。若「家庭」里没有输入源菜单，可在主网桥所在房间找这些开关。关闭本选项并重启会移除它们。
 - `volumeStep` 设为测试机实际步长 5 或 10。设为 0 时只使用音量加减。请求超时或读数未按预期改变时停止调节。

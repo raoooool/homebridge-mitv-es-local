@@ -8,6 +8,7 @@
   "hdmiInputs": 2,
   "inputSwitches": false,
   "enablePowerOff": false,
+  "enableMacWake": false,
   "volumeStep": 0,
   "dlnaPort": 0
 }

@@ -43,6 +43,12 @@
         "default": false,
         "description": "需要同时启用遥控。离线时无法用 HTTP 开机。"
       },
+      "enableMacWake": {
+        "title": "允许 Mac 蓝牙唤醒电视",
+        "type": "boolean",
+        "default": false,
+        "description": "需启用遥控并运行已配置的 Mac 助手。打开系统遥控器也可能触发开机。"
+      },
       "hdmiInputs": {
         "title": "显示 HDMI 输入路数",
         "type": "integer",

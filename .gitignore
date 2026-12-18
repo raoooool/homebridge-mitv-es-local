@@ -17,3 +17,7 @@ auth.json
 .uix-*
 backups/
 volumes/
+
+TVWake.app/
+tv-wake-local/
+.mitv-wake-*/

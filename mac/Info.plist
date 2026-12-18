@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>TVWake</string>
+<key>CFBundleDisplayName</key><string>小米电视唤醒</string>
+<key>CFBundleIdentifier</key><string>local.mitv.tvwakehelper</string>
+<key>CFBundleExecutable</key><string>TVWake</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>NSBluetoothAlwaysUsageDescription</key><string>学习指定小米电视的开机广播并按需唤醒，不连接其他设备。</string>
+<key>NSBluetoothPeripheralUsageDescription</key><string>学习指定小米电视的开机广播并按需唤醒，不连接其他设备。</string>
+</dict></plist>
