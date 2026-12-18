@@ -2,7 +2,7 @@
 
 Homebridge 插件，通过局域网操作一台小米电视 ES。电视作为独立 HomeKit 配件加入 iPhone「家庭」。无需小米账号或云端令牌。
 
-**v0.2.1 · 实验版 · [MIT](LICENSE)**
+**v0.2.2 · 实验版 · [MIT](LICENSE)**
 
 ## 功能与限制
 
@@ -36,12 +36,12 @@ curl --noproxy '*' --max-time 5 "http://${TV_IP}:6095/controller?action=getvolum
 需要 Homebridge 2.5.1 或兼容的 2.x 版本，以及与 Homebridge 匹配的 Node.js 22.12+、24 或 26。
 
 1. 下载本仓库源码并解压，在源码根目录运行 `npm pack --ignore-scripts`。
-2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.2.1.tgz` 复制到 Homebridge 的持久化目录。
+2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.2.2.tgz` 复制到 Homebridge 的持久化目录。
 3. 在 Homebridge 环境中安装插件。以下示例适用于使用 `/homebridge` 的 Docker 镜像。保留安装包，便于重建容器后重新安装。
 
 ```sh
 cd /homebridge
-npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.2.1.tgz
+npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.2.2.tgz
 ```
 
 ## 配置和配对
@@ -65,6 +65,7 @@ npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge
 ```
 
 - `ip` 和 `expectedName` 是示例值。请分别换成电视的私有 IPv4 地址和接口返回的完整设备名。发送按键前会核对名称，以降低 IP 变化时误控其他设备的风险。
+- `name` 是发布时的默认名称。「家庭」写回的电视名、输入源名称及可见性保存在 Homebridge 存储目录下的 `homebridge-mitv-es-local-<id>.json`。修改配置中的 `name` 可指定新的默认电视名。
 - `id` 决定配件的稳定标识。配对后保持不变，修改 IP 时也无需更换。
 - `enableRemote` 是控制总开关。只有同时开启 `enablePowerOff` 才允许单次电源键。使用前应确认实体遥控器可用。
 - `hdmiInputs` 是从 HDMI 1 开始连续显示的端口数，0 到 3。电视主页固定保留。旧版升级时请显式填入路数。

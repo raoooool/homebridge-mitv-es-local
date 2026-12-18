@@ -88,8 +88,12 @@ test('display order, visibility and optional input switches on the paired bridge
     const sim = simulation();
     t.mock.method(globalThis, 'fetch', sim.fetch);
     const {HomebridgeAPI} = await import(pathToFileURL(path.join(process.env.HB_HOME, 'dist/api.js')));
+    const fs = require('node:fs');
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'tv-pref-'));
+    t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
     function launch(config, cached = []) {
       const api = new HomebridgeAPI();
+      api.user = {storagePath: () => dir};
       const result = {added: [], removed: [], hap: api.hap};
       t.after(() => api.emit('shutdown'));
       api.on('registerPlatform', (_, Platform) => {
@@ -139,4 +143,22 @@ test('display order, visibility and optional input switches on the paired bridge
     const disabled = launch({...enabled,enableRemote:false}, added.slice(0,2));
     assert.equal(disabled.added.length, 0);
     assert.equal(disabled.removed.length, 2);
+
+    const hdmi = tv.services.find(s => s.subtype === 'hdmi-1');
+    await screen.getCharacteristic(C.ConfiguredName).handleSetRequest('客厅电视');
+    await hdmi.getCharacteristic(C.ConfiguredName).handleSetRequest('游戏机');
+    await hdmi.getCharacteristic(C.TargetVisibilityState).handleSetRequest(1);
+    const native = launch({...enabled, inputSwitches:false}, added);
+    assert.equal(native.removed.length, 3);
+    assert.equal(native.added.length, 0);
+    assert.equal(native.tv.UUID, original.tv.UUID);
+    assert.equal(native.tv.getService(S.Television).getCharacteristic(C.ConfiguredName).value, '客厅电视');
+    const input = native.tv.services.find(s => s.subtype === 'hdmi-1');
+    assert.equal(input.getCharacteristic(C.ConfiguredName).value, '游戏机');
+    assert.equal(input.getCharacteristic(C.CurrentVisibilityState).value, 1);
+    assert.equal(input.getCharacteristic(C.TargetVisibilityState).value, 1);
+    const edited = launch({...cfg, name:'新名称'}).tv;
+    assert.equal(edited.getService(S.Television).getCharacteristic(C.ConfiguredName).value, '新名称');
+    assert.equal(edited.UUID, original.tv.UUID);
+    assert.equal(edited.services.find(s => s.subtype === 'hdmi-1').getCharacteristic(C.ConfiguredName).value, '游戏机');
   });

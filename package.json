@@ -1,7 +1,7 @@
 {
   "name": "homebridge-mitv-es-local",
   "displayName": "Mi TV ES Local",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Local Xiaomi Mi TV ES remote for Homebridge using the TV HTTP API",
   "license": "MIT",
   "keywords": [

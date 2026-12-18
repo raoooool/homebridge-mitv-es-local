@@ -1,4 +1,5 @@
 'use strict';
+const { Preferences } = require('./lib/preferences');
 const { TvClient } = require('./lib/client');
 const plugin = require('./package.json').name;
 const alias = 'MiTvEsLocal';
@@ -70,6 +71,7 @@ class MiTvPlatform {
     if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,40}$/.test(id)) throw Error('固定标识无效');
     if (typeof name !== 'string' || !name.trim() || Buffer.byteLength(name) > 64) throw Error('配件名称为空或过长');
     const client = new TvClient(config);
+    const preferences = new Preferences(api, config, this.log);
     const acc = new api.platformAccessory(name, uuid.generate(plugin + ':' + id), Categories.TELEVISION);
     acc.getService(S.AccessoryInformation)
       .setCharacteristic(C.Manufacturer, 'Xiaomi')
@@ -93,8 +95,8 @@ class MiTvPlatform {
     ]);
     const tv = acc.addService(S.Television, name);
     tv.setPrimaryService(true);
-    tv.setCharacteristic(C.ConfiguredName, name)
-      .setCharacteristic(C.SleepDiscoveryMode, C.SleepDiscoveryMode.NOT_DISCOVERABLE);
+    preferences.bindName(tv.getCharacteristic(C.ConfiguredName), 'tv', name);
+    tv.setCharacteristic(C.SleepDiscoveryMode, C.SleepDiscoveryMode.NOT_DISCOVERABLE);
 
     const active = () => run(async () => (await client.online()) ? C.Active.ACTIVE : C.Active.INACTIVE);
     const refreshPower = async () => {
@@ -125,14 +127,18 @@ class MiTvPlatform {
     for (let i = 0; i <= client.hdmi; i++) {
       const title = i ? 'HDMI ' + i : 'TV Home';
       const input = acc.addService(S.InputSource, title, i ? 'hdmi-' + i : 'local-tv');
+      preferences.bindName(input.getCharacteristic(C.ConfiguredName), 'input' + i, title);
+      const visibilityKey = 'visibility' + i;
+      const visibility = preferences.data[visibilityKey] === C.TargetVisibilityState.HIDDEN
+        ? C.TargetVisibilityState.HIDDEN : C.TargetVisibilityState.SHOWN;
       input.setCharacteristic(C.Identifier, i + 1)
-        .setCharacteristic(C.ConfiguredName, title)
         .setCharacteristic(C.InputSourceType, i ? C.InputSourceType.HDMI : C.InputSourceType.HOME_SCREEN)
         .setCharacteristic(C.IsConfigured, C.IsConfigured.CONFIGURED)
-        .setCharacteristic(C.CurrentVisibilityState, C.CurrentVisibilityState.SHOWN);
-      input.getCharacteristic(C.TargetVisibilityState)
-        .updateValue(C.TargetVisibilityState.SHOWN)
-        .onSet(value => { input.updateCharacteristic(C.CurrentVisibilityState, value); });
+        .setCharacteristic(C.CurrentVisibilityState, visibility);
+      input.getCharacteristic(C.TargetVisibilityState).updateValue(visibility).onSet(value => {
+        preferences.save(visibilityKey, value);
+        input.updateCharacteristic(C.CurrentVisibilityState, value);
+      });
       tv.addLinkedService(input);
       // TLV8 identifier records separated by empty type 0 records.
       if (i) order.push(0, 0);
