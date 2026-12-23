@@ -22,8 +22,8 @@ class MiTvPlatform {
     });
     api.once('shutdown', () => {
       clearTimeout(this.timer);
+      this.stopped = true;
       clearTimeout(this.powerTimer);
-      clearInterval(this.poll);
     });
   }
 
@@ -107,10 +107,36 @@ class MiTvPlatform {
       const online = await run(() => client.online());
       return online || Date.now() < startingUntil ? C.Active.ACTIVE : C.Active.INACTIVE;
     };
-    const refreshPower = async () => {
-      try { tv.updateCharacteristic(C.Active, await active()); }
-      catch { this.log.debug('暂时无法刷新电视状态'); }
+    // Only background checks back off. HomeKit reads still call active() directly.
+    const normal = 30000;
+    let interval = normal;
+    const schedule = delay => {
+      if (this.stopped) return;
+      clearTimeout(this.powerTimer);
+      const timer = this.powerTimer = setTimeout(async () => {
+        try {
+          const state = await active();
+          // A power command, a fresh online read or shutdown supersedes this probe.
+          if (this.stopped || this.powerTimer !== timer) return;
+          interval = state === C.Active.ACTIVE ? normal : Math.min(interval * 2, 300000);
+          tv.updateCharacteristic(C.Active, state);
+        } catch { this.log.debug('暂时无法刷新电视状态'); }
+        if (this.powerTimer === timer) schedule(interval);
+      }, delay).unref();
     };
+    const verifyPower = delay => {
+      interval = normal;
+      schedule(delay);
+    };
+    if (client.powerEnabled || wake) {
+      client.onOnline = () => {
+        // Any verified response, including an interactive remote key, ends standby.
+        if (this.stopped || interval === normal) return;
+        verifyPower(normal);
+        tv.updateCharacteristic(C.Active, C.Active.ACTIVE);
+      };
+      schedule(normal);
+    }
     tv.getCharacteristic(C.Active).onGet(active).onSet(async value => {
       if (value === C.Active.ACTIVE) {
         // iOS may call this when opening Remote. Never send a toggle here.
@@ -118,18 +144,15 @@ class MiTvPlatform {
         if (!wake) deny();
         await run(() => wake.request());
         startingUntil = Date.now() + 10000;
-        clearTimeout(this.powerTimer);
-        this.powerTimer = setTimeout(refreshPower, 10500);
+        verifyPower(10500);
         this.log.info('Mac 已启动电视蓝牙唤醒广播');
         return;
       }
       if (!client.powerEnabled || value !== C.Active.INACTIVE) deny();
       await run(() => client.powerOff());
       startingUntil = 0;
-      clearTimeout(this.powerTimer);
-      this.powerTimer = setTimeout(refreshPower, 5000);
+      verifyPower(5000);
     });
-    if (client.powerEnabled || wake) this.poll = setInterval(refreshPower, 30000).unref();
 
     // HomeKit input IDs are stable. The ES does not report physical remote changes.
     const select = async value => {

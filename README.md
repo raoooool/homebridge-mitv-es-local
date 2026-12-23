@@ -2,7 +2,7 @@
 
 Homebridge 插件，通过局域网操作一台小米电视 ES。电视作为独立 HomeKit 配件加入 iPhone「家庭」。无需小米账号或云端令牌。
 
-**v0.3.0 · 实验版 · [MIT](LICENSE)**
+**v0.3.1 · 实验版 · [MIT](LICENSE)**
 
 ## 功能与限制
 
@@ -18,6 +18,12 @@ Homebridge 插件，通过局域网操作一台小米电视 ES。电视作为独
 | 投屏播放、暂停和停止 | 依赖电视的 DLNA AVTransport 服务。已验证状态读取和模拟指令，不保证控制本机视频应用 |
 
 插件默认只读。在线只表示电视助手有响应，网络中断也可能显示为关闭。输入源反映本插件最近一次成功选择，实体遥控器切换后可能不同步。iPhone「家庭」及系统遥控器能显示哪些控件取决于系统版本。电视可能会要求在屏幕上同意局域网控制请求。
+
+### 待机时的状态更新
+
+启用关机或 Mac 唤醒后，插件在电视在线时每 30 秒检查一次。连续离线后，下次检查间隔依次延长到 1、2、4、5 分钟，最长 5 分钟。网络不通也可能被判断为离线。
+
+用实体遥控器开机后，如果没有其他查询，「家庭」中的状态可能要等约 5 分钟才更新。「家庭」主动读取电源状态会即时查询（刚发出唤醒请求的 10 秒内沿用开机状态）。插件确认电视重新在线后恢复 30 秒间隔。通过插件开机后约 10.5 秒、关机后约 5 秒会单独确认一次。
 
 ## 先确认电视是否支持
 
@@ -36,12 +42,12 @@ curl --noproxy '*' --max-time 5 "http://${TV_IP}:6095/controller?action=getvolum
 需要 Homebridge 2.5.1 或兼容的 2.x 版本，以及与 Homebridge 匹配的 Node.js 22.12+、24 或 26。
 
 1. 下载本仓库源码并解压，在源码根目录运行 `npm pack --ignore-scripts`。
-2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.3.0.tgz` 复制到 Homebridge 的持久化目录。
+2. 从 Homebridge 管理页备份配置。将生成的 `homebridge-mitv-es-local-0.3.1.tgz` 复制到 Homebridge 的持久化目录。
 3. 在 Homebridge 环境中安装插件。以下示例适用于使用 `/homebridge` 的 Docker 镜像。保留安装包，便于重建容器后重新安装。
 
 ```sh
 cd /homebridge
-npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.3.0.tgz
+npm install --save --omit=dev --no-audit --no-fund --ignore-scripts ./homebridge-mitv-es-local-0.3.1.tgz
 ```
 
 ## 配置和配对
